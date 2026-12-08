@@ -1,0 +1,51 @@
+// Patient portal pages. Only records belonging to the demo session's patient are shown.
+import { all, find, add, update, nextId } from './storage.js';
+import { getSession } from './demo-auth.js';
+import { esc, money, toast, confirmDialog } from './main.js';
+import { dialog, printDialog, statusBadge, today } from './crud.js';
+import { invoiceHtml, receiptHtml, prescriptionHtml, recordHtml, labReportHtml, flag } from './print.js';
+import { validateForm, required, email, phone } from './validation.js';
+const s = getSession(), el = document.getElementById('content'), page = document.body.dataset.page;
+const me = s?.role === 'Patient' ? find('patients', s.patientId) : null, mine = (c) => all(c).filter(r => r.patientId === me?.id);
+const dn = (id) => esc(find('doctors', id)?.name ?? '-'), DAY = (d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T00:00').getDay()];
+const SLOTS = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00'];
+const table = (h, rows, empty) => rows.length ? `<div class="table-wrap"><table class="table"><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<div class="empty-state"><p>${empty}</p></div>`;
+const head = (t, d) => `<h1>${t}</h1><p>${d}</p>`;
+const isUp = (a) => a.date >= today() && !['Cancelled', 'Completed', 'No Show'].includes(a.status);
+const bookForm = () => `<form class="card" id="bk" novalidate><h3>Book an appointment</h3><div class="inline-form"><div class="field" style="margin:0"><label for="bd">Doctor</label><select class="select" id="bd" name="d"><option value="">Select</option>${all('doctors').filter(d => d.status === 'Available').map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></div>
+  <div class="field" style="margin:0"><label for="bt">Date</label><input class="input" id="bt" name="date" type="date" min="${today()}"></div><div class="field" style="margin:0"><label for="bm">Time</label><select class="select" id="bm" name="t">${SLOTS.map(t => `<option>${t}</option>`).join('')}</select></div><button class="btn btn-primary">Book</button></div></form>`;
+export function book(patientId, d, date, t) {
+  const doc = find('doctors', d); if (!doc) return 'Choose a doctor.'; if (!date || date < today()) return 'Choose a date from today onward.';
+  if (!doc.days.includes(DAY(date))) return `${doc.name} works on ${doc.days.join(', ')}.`;
+  if (all('appointments').some(a => a.doctorId === d && a.date === date && a.time === t && !['Cancelled', 'No Show'].includes(a.status))) return 'That time is already booked. Please choose another.';
+  add('appointments', { id: nextId('appointments', 'APT'), patientId, doctorId: d, departmentId: doc.departmentId, date, time: t, type: 'Consultation', status: 'Pending' }); return '';
+}
+function bindBook() { const f = document.getElementById('bk'); if (!f) return; f.onsubmit = (e) => { e.preventDefault(); const v = Object.fromEntries(new FormData(f)), err = book(me.id, v.d, v.date, v.t); if (err) return toast(err, 'error'); toast('Appointment requested. It is pending confirmation.'); render(); }; }
+const R = {
+  dashboard: () => { const up = mine('appointments').filter(isUp).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0], due = mine('invoices').reduce((t, i) => t + Math.round((i.total - i.paid) * 100), 0) / 100, open = mine('invoices').filter(i => i.total > i.paid).length;
+    return `${head(`Welcome, ${esc(me.name.split(' ')[0])}`, 'Your appointments, prescriptions, reports and bills in one place.')}<div class="pgrid">
+    <section class="card"><h3>Next appointment</h3>${up ? `<p class="big">${up.date} at ${up.time}</p><p>${dn(up.doctorId)}<br>${statusBadge(up.status)}</p>` : '<p>No upcoming appointments.</p>'}<a class="btn btn-secondary btn-sm" href="appointments.html">All appointments</a></section>
+    <section class="card"><h3>Outstanding balance</h3><p class="big">${money(due)}</p><p>${open} open invoice(s)</p><a class="btn btn-secondary btn-sm" href="billing.html">View billing</a></section>
+    <section class="card"><h3>Recent prescriptions</h3>${table(['Date', 'Medicine'], mine('prescriptions').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3).map(r => [r.date, esc(find('medicines', r.medicineId)?.name)]), 'No prescriptions yet.')}</section>
+    <section class="card"><h3>Latest lab reports</h3>${table(['Date', 'Test', 'Status'], mine('labOrders').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3).map(r => [r.date, esc(find('labTests', r.testId)?.name), statusBadge(r.status)]), 'No lab reports yet.')}</section></div><div style="margin-top:20px">${bookForm()}</div>`; },
+  appointments: () => { const l = mine('appointments').sort((a, b) => b.date.localeCompare(a.date)), row = (a) => [a.date, a.time, dn(a.doctorId), esc(find('departments', a.departmentId)?.name ?? '-'), statusBadge(a.status), isUp(a) && ['Pending', 'Confirmed'].includes(a.status) ? `<button class="btn btn-ghost btn-sm" data-cx="${a.id}">Cancel</button>` : ''];
+    return `${head('My appointments', 'Upcoming and past visits. Pending or confirmed bookings can be cancelled.')}<div style="margin:20px 0">${bookForm()}</div><h2>Upcoming</h2>${table(['Date', 'Time', 'Doctor', 'Department', 'Status', ''], l.filter(isUp).map(row), 'No upcoming appointments.')}<h2 style="margin-top:28px">Past</h2>${table(['Date', 'Time', 'Doctor', 'Department', 'Status', ''], l.filter(a => !isUp(a)).map(row), 'No past appointments.')}`; },
+  'medical-records': () => `${head('Medical records', 'Your previous visits and diagnoses.')}<div style="margin-top:20px">${mine('medicalRecords').sort((a, b) => b.date.localeCompare(a.date)).map(r => `<article class="card rec"><h3>${esc(r.diagnosis)}</h3><p>${r.date} with ${dn(r.doctorId)}<br>Symptoms: ${esc(r.symptoms)}<br>Treatment: ${esc(r.treatment)}</p><button class="btn btn-secondary btn-sm" data-rec="${r.id}">View and print</button></article>`).join('') || '<div class="card empty-state"><p>No medical records yet.</p></div>'}</div>`,
+  prescriptions: () => `${head('Prescriptions', 'Medicines prescribed to you.')}<div style="margin-top:20px">${table(['Date', 'Medicine', 'Dosage', 'Frequency', 'Duration', 'Doctor', ''], mine('prescriptions').sort((a, b) => b.date.localeCompare(a.date)).map(r => [r.date, esc(find('medicines', r.medicineId)?.name), esc(r.dosage), esc(r.frequency), esc(r.duration), dn(r.doctorId), `<button class="btn btn-secondary btn-sm" data-rx="${r.id}">Print</button>`]), 'No prescriptions yet.')}</div>`,
+  'lab-reports': () => `${head('Lab reports', 'Results appear once a report is verified.')}<div style="margin-top:20px">${table(['Date', 'Test', 'Status', 'Result', ''], mine('labOrders').sort((a, b) => b.date.localeCompare(a.date)).map(o => { const t = find('labTests', o.testId), ok = o.status === 'Verified'; return [o.date, esc(t.name), statusBadge(o.status), ok ? `${o.result} ${esc(t.unit)} ${flag(o) === 'Abnormal' ? '<span class="badge badge-flag">Abnormal</span>' : ''}` : 'Pending', ok ? `<button class="btn btn-secondary btn-sm" data-lab="${o.id}">View report</button>` : '']; }), 'No lab reports yet.')}</div>`,
+  billing: () => { const inv = mine('invoices'), pays = inv.flatMap(i => i.payments.map(p => ({ ...p, i })));
+    return `${head('Billing', 'Your invoices and payment history.')}<div style="margin-top:20px">${table(['Invoice', 'Date', 'Total', 'Balance', 'Status', ''], inv.map(i => [i.id, i.date, money(i.total), money(i.total - i.paid), statusBadge(i.status), `<button class="btn btn-secondary btn-sm" data-inv="${i.id}">Print</button>`]), 'No invoices yet.')}</div><h2 style="margin-top:28px">Payment history</h2>${table(['Payment', 'Invoice', 'Date', 'Method', 'Amount', ''], pays.map(p => [p.id, p.i.id, p.date, esc(p.method), money(p.amount), `<button class="btn btn-ghost btn-sm" data-pay="${p.id}">Receipt</button>`]), 'No payments yet.')}`; },
+  profile: () => { const f = (n, l, t = 'text') => `<div class="field"><label for="p-${n}">${l}</label><input class="input" id="p-${n}" name="${n}" type="${t}" value="${esc(me[n] || '')}"><span class="field-error" role="alert"></span></div>`;
+    return `${head('My profile', 'Keep your contact details up to date.')}<form class="card" id="pf" novalidate style="margin-top:20px;max-width:760px"><div class="form-grid">${f('name', 'Full name')}${f('dob', 'Date of birth', 'date')}${f('phone', 'Phone', 'tel')}${f('email', 'Email', 'email')}${f('address', 'Address')}${f('emergencyContact', 'Emergency contact')}${f('bloodGroup', 'Blood group')}${f('allergies', 'Allergies')}</div><button class="btn btn-primary">Update profile</button></form>`; }
+};
+function render() {
+  if (!me) { el.innerHTML = '<div class="card empty-state"><h3>No patient selected</h3><a class="btn btn-primary" href="../login.html">Back to login</a></div>'; return; }
+  const note = el.querySelector('.badge-warning'); el.innerHTML = ''; if (note) el.append(note); el.insertAdjacentHTML('beforeend', R[page]()); bindBook();
+  const pf = document.getElementById('pf'); if (pf) pf.onsubmit = (e) => { e.preventDefault(); if (!validateForm(pf, { name: [required('Name')], phone: [required('Phone'), phone], email: [email] })) return; update('patients', me.id, Object.fromEntries(new FormData(pf))); toast('Profile updated.'); };
+}
+el.addEventListener('click', async (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.cx && await confirmDialog({ title: 'Cancel this appointment?', message: 'The time slot will be released.', confirmLabel: 'Cancel appointment', danger: true })) { update('appointments', d.cx, { status: 'Cancelled' }); toast('Appointment cancelled.'); render(); }
+  if (d.rec) printDialog('Medical record', recordHtml(find('medicalRecords', d.rec))); if (d.rx) printDialog('Prescription', prescriptionHtml(find('prescriptions', d.rx)));
+  if (d.lab) printDialog('Lab report', labReportHtml(find('labOrders', d.lab))); if (d.inv) printDialog('Invoice', invoiceHtml(find('invoices', d.inv)));
+  if (d.pay) { const i = mine('invoices').find(x => x.payments.some(p => p.id === d.pay)); printDialog('Receipt', receiptHtml(i.payments.find(p => p.id === d.pay), i)); } });
+if (s?.role === 'Patient') render();

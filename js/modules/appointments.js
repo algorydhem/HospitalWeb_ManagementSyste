@@ -1,0 +1,25 @@
+import { crudPage, all, find, update, esc, statusBadge, today } from '../crud.js';
+const app = document.getElementById('app'), STATUS = ['Pending', 'Confirmed', 'Checked In', 'In Progress', 'Completed', 'Cancelled', 'No Show'];
+const SLOTS = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00'], NEXT = { Pending: 'Confirmed', Confirmed: 'Checked In', 'Checked In': 'In Progress', 'In Progress': 'Completed' };
+export const clash = (v, ex) => all('appointments').some(a => a.id !== ex?.id && a.doctorId === v.doctorId && a.date === v.date && a.time === v.time && !['Cancelled', 'No Show'].includes(a.status));
+const pn = (id) => esc(find('patients', id)?.name ?? '-'), dn = (id) => esc(find('doctors', id)?.name ?? '-');
+if (app) {
+  app.innerHTML = '<div class="view-toggle"><button class="btn btn-primary btn-sm" data-v="t">Table view</button><button class="btn btn-secondary btn-sm" data-v="c">Calendar view</button></div><div id="tv"></div><div id="cv" hidden></div>';
+  let cal = new Date(); cal.setDate(1);
+  const drawCal = () => { const y = cal.getFullYear(), m = cal.getMonth(), p = (n) => String(n).padStart(2, '0'), first = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate();
+    const cells = Array.from({ length: first }, () => '<div></div>').concat(Array.from({ length: n }, (_, i) => { const d = `${y}-${p(m + 1)}-${p(i + 1)}`, list = all('appointments').filter(a => a.date === d).sort((a, b) => a.time.localeCompare(b.time));
+      return `<div class="cal-d ${d === today() ? 'today' : ''}"><b>${i + 1}</b>${list.slice(0, 3).map(a => `<span>${a.time} ${pn(a.patientId)}</span>`).join('')}${list.length > 3 ? `<span>+${list.length - 3} more</span>` : ''}</div>`; }));
+    document.getElementById('cv').innerHTML = `<div class="card"><div class="head-row" style="margin-bottom:12px"><button class="btn btn-secondary btn-sm" data-m="-1">Previous</button><h3 style="margin:0">${cal.toLocaleString('en', { month: 'long', year: 'numeric' })}</h3><button class="btn btn-secondary btn-sm" data-m="1">Next</button></div><div class="cal">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="cal-h">${d}</div>`).join('')}${cells.join('')}</div></div>`; };
+  app.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.v) { const c = b.dataset.v === 'c'; document.getElementById('tv').hidden = c; document.getElementById('cv').hidden = !c; app.querySelectorAll('[data-v]').forEach(x => x.className = `btn btn-sm ${x === b ? 'btn-primary' : 'btn-secondary'}`); if (c) drawCal(); }
+    if (b.dataset.m) { cal.setMonth(cal.getMonth() + Number(b.dataset.m)); drawCal(); } });
+  crudPage({ el: document.getElementById('tv'), title: 'Appointments', noun: 'Appointment', desc: 'Book, update and track appointments in table or calendar view.', col: 'appointments', prefix: 'APT',
+    search: r => `${r.id} ${find('patients', r.patientId)?.name} ${find('doctors', r.doctorId)?.name} ${r.date}`, csvKeys: ['id', 'patientId', 'doctorId', 'departmentId', 'date', 'time', 'type', 'status'], noDelete: false,
+    columns: [{ label: 'ID', render: r => r.id }, { label: 'Patient', render: r => pn(r.patientId) }, { label: 'Doctor', render: r => dn(r.doctorId) }, { label: 'Department', render: r => esc(find('departments', r.departmentId)?.name ?? '-') }, { label: 'When', render: r => `${r.date}<br><small>${r.time}</small>` }, { label: 'Type', render: r => esc(r.type) }, { label: 'Status', render: r => statusBadge(r.status) }],
+    filters: [{ label: 'All statuses', get: r => r.status, options: () => STATUS }, { label: 'All doctors', get: r => find('doctors', r.doctorId)?.name, options: () => all('doctors').map(d => d.name) }],
+    fields: [{ name: 'patientId', label: 'Patient', type: 'select', required: true, options: () => all('patients').map(p => [p.id, `${p.name} (${p.id})`]) }, { name: 'doctorId', label: 'Doctor', type: 'select', required: true, options: () => all('doctors').map(d => [d.id, d.name]) },
+      { name: 'date', label: 'Date', type: 'date', required: true }, { name: 'time', label: 'Time', type: 'select', required: true, options: () => SLOTS.map(s => [s, s]) },
+      { name: 'type', label: 'Appointment type', type: 'select', required: true, options: () => ['Consultation', 'Follow-up', 'Procedure'].map(s => [s, s]) }, { name: 'status', label: 'Status', type: 'select', required: true, default: 'Pending', options: () => STATUS.map(s => [s, s]) }],
+    rowActions: [{ label: 'Advance', show: r => NEXT[r.status], run: r => update('appointments', r.id, { status: NEXT[r.status] }) }, { label: 'No show', show: r => ['Pending', 'Confirmed'].includes(r.status), run: r => update('appointments', r.id, { status: 'No Show' }) }, { label: 'Cancel', show: r => !['Completed', 'Cancelled', 'No Show'].includes(r.status), run: r => update('appointments', r.id, { status: 'Cancelled' }) }],
+    hooks: { check: (v, ex) => clash(v, ex) && !['Cancelled', 'No Show'].includes(v.status) ? 'This doctor already has an appointment at that date and time.' : '', toRecord: v => ({ ...v, departmentId: find('doctors', v.doctorId).departmentId }) } });
+}

@@ -1,0 +1,8 @@
+/* Patient portal: friendly top-nav layout (reuses website header styles) */
+.portal-main{padding:36px 0 64px}.portal-main h1{font-size:1.7rem;margin-bottom:6px}
+.nav-links a{padding:8px 10px;font-size:.88rem}
+.pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:24px}
+.big{font-size:1.4rem;font-weight:700;color:var(--navy)}
+.rec{margin-bottom:16px}.rec h3{margin-bottom:4px}
+.inline-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+@media (max-width:760px){.pgrid{grid-template-columns:1fr}}

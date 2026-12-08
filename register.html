@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register | MediCore</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/components.css"><link rel="stylesheet" href="css/website.css"><link rel="stylesheet" href="css/responsive.css">
+</head><body data-page="register"><div id="site-header"></div>
+<section class="section"><div class="container" style="max-width:520px">
+<h1>Create a demo patient account</h1><p class="badge badge-warning" style="margin-bottom:16px">Demo only. Do not enter real personal or medical information.</p>
+<form class="card" id="rf" novalidate>
+<div class="field"><label for="r-name">Full name</label><input class="input" id="r-name" name="name"><span class="field-error" role="alert"></span></div>
+<div class="field"><label for="r-email">Email</label><input class="input" id="r-email" name="email" type="email"><span class="field-error" role="alert"></span></div>
+<div class="field"><label for="r-phone">Phone</label><input class="input" id="r-phone" name="phone" type="tel"><span class="field-error" role="alert"></span></div>
+<button class="btn btn-primary">Register</button></form>
+<p style="margin-top:16px">Already registered? <a href="login.html">Demo login</a></p></div></section>
+<div id="site-footer"></div>
+<script type="module" src="js/site.js"></script>
+<script type="module">
+import {add,nextId} from "./js/storage.js";import {login,homeFor} from "./js/demo-auth.js";import {validateForm,required,email,phone} from "./js/validation.js";
+const f=document.getElementById("rf");
+f.addEventListener("submit",e=>{e.preventDefault();if(!validateForm(f,{name:[required("Name")],email:[required("Email"),email],phone:[required("Phone"),phone]}))return;
+const v=Object.fromEntries(new FormData(f));const p=add("patients",{id:nextId("patients","PAT"),name:v.name,dob:"",gender:"",phone:v.phone,email:v.email,address:"",emergencyContact:"",bloodGroup:"",allergies:""});
+login("Patient",p.id);location.href=homeFor("Patient")});
+</script></body></html>

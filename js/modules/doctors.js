@@ -1,0 +1,13 @@
+import { crudPage, all, find, esc, statusBadge } from '../crud.js';
+import { money } from '../main.js';
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], app = document.getElementById('app');
+export const parseDays = (s) => String(s).split(/[,\s]+/).map(x => x.slice(0, 3).replace(/^./, c => c.toUpperCase()).toLowerCase().replace(/^./, c => c.toUpperCase())).filter(x => DAYS.includes(x));
+if (app) crudPage({ el: app, title: 'Doctors', noun: 'Doctor', desc: 'Manage doctor profiles, fees, working days and availability.', col: 'doctors', prefix: 'DOC',
+  search: r => `${r.id} ${r.name} ${r.qualifications} ${find('departments', r.departmentId)?.name}`, csvKeys: ['id', 'name', 'qualifications', 'experience', 'departmentId', 'fee', 'days', 'hours', 'status'],
+  columns: [{ label: 'Doctor', render: r => `<strong>${esc(r.name)}</strong><br><small>${esc(r.qualifications)}</small>` }, { label: 'Department', render: r => esc(find('departments', r.departmentId)?.name ?? '-') }, { label: 'Experience', render: r => `${r.experience} yrs` }, { label: 'Fee', render: r => money(r.fee) }, { label: 'Working days', render: r => esc(r.days.join(', ')) + `<br><small>${esc(r.hours)}</small>` }, { label: 'Status', render: r => statusBadge(r.status) }],
+  filters: [{ label: 'All departments', get: r => find('departments', r.departmentId)?.name, options: () => all('departments').map(d => d.name) }, { label: 'All statuses', get: r => r.status, options: () => ['Available', 'On Leave'] }],
+  fields: [{ name: 'name', label: 'Full name (with Dr.)', required: true, default: 'Dr. ' }, { name: 'departmentId', label: 'Department', type: 'select', required: true, options: () => all('departments').map(d => [d.id, d.name]) },
+    { name: 'qualifications', label: 'Qualifications', required: true }, { name: 'experience', label: 'Experience (years)', type: 'number', required: true }, { name: 'fee', label: 'Consultation fee', type: 'number', required: true },
+    { name: 'status', label: 'Availability', type: 'select', required: true, options: () => [['Available', 'Available'], ['On Leave', 'On Leave']] },
+    { name: 'days', label: 'Working days (e.g. Mon, Tue, Wed)', required: true, get: r => r?.days?.join(', ') ?? 'Mon, Tue, Wed, Thu, Fri', validate: v => parseDays(v).length ? '' : 'Enter at least one day such as Mon, Tue.' }, { name: 'hours', label: 'Working hours', required: true, default: '09:00-16:00' }],
+  hooks: { toRecord: v => ({ ...v, days: parseDays(v.days) }), canDelete: r => all('appointments').some(a => a.doctorId === r.id) || all('admissions').some(a => a.doctorId === r.id) ? 'This doctor has appointments or admissions. Set them to On Leave instead.' : '' } });

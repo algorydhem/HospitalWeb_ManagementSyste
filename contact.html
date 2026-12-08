@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact | MediCore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/components.css"><link rel="stylesheet" href="css/website.css"><link rel="stylesheet" href="css/responsive.css">
+</head><body data-page="contact"><div id="site-header"></div>
+<section class="page-hero"><div class="container"><h1>Contact us</h1><p style="max-width:600px;margin:0">Questions about services or visiting? Send a message and we will reply.</p></div></section>
+<section class="section"><div class="container grid g2">
+<div class="card"><h3>Emergency</h3><p><strong>1122</strong>, open 24 hours.</p><h3>Hospital</h3><p>12 Demo Avenue, Lahore<br>info@medicore.example<br>Mon to Sat, 8:00 to 20:00</p></div>
+<form class="card" id="cf" novalidate>
+<div class="field"><label for="c-name">Full name</label><input class="input" id="c-name" name="name" type="text"><span class="field-error" role="alert"></span></div>
+<div class="field"><label for="c-email">Email</label><input class="input" id="c-email" name="email" type="email"><span class="field-error" role="alert"></span></div>
+<div class="field"><label for="c-msg">Message</label><textarea class="textarea" id="c-msg" name="msg" rows="4"></textarea><span class="field-error" role="alert"></span></div>
+<button class="btn btn-primary">Send message</button></form></div></section>
+<section class="section" aria-labelledby="location-title"><div class="container"><div class="section-head"><h2 id="location-title">Find us</h2><p>12 Demo Avenue, Lahore</p></div><div class="map-frame"><iframe title="Map showing the demo MediCore location in Lahore" src="https://maps.google.com/maps?q=12%20Demo%20Avenue%2C%20Lahore&t=&z=13&ie=UTF8&iwloc=&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div></div></section>
+<div id="site-footer"></div>
+<script type="module" src="js/site.js"></script>
+<script type="module">
+import {read,write} from "./js/storage.js";import {toast} from "./js/main.js";import {validateForm,required,email} from "./js/validation.js";
+const f=document.getElementById("cf");
+f.addEventListener("submit",e=>{e.preventDefault();if(!validateForm(f,{name:[required("Name")],email:[required("Email"),email],msg:[required("Message")]}))return;
+write("messages",[...read("messages",[]),{...Object.fromEntries(new FormData(f)),date:new Date().toISOString()}]);f.reset();toast("Message sent. We will reply soon.")});
+</script></body></html>

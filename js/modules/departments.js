@@ -1,0 +1,13 @@
+import { crudPage, all, find, update, esc, statusBadge, dialog, toast } from '../crud.js';
+const app = document.getElementById('app'), docsOf = (id) => all('doctors').filter(d => d.departmentId === id);
+if (app) crudPage({ el: app, title: 'Departments', noun: 'Department', desc: 'Add departments, assign doctors and control availability.', col: 'departments', prefix: 'DEP',
+  search: r => `${r.name} ${r.description}`, csvKeys: ['id', 'name', 'description', 'status'],
+  columns: [{ label: 'Department', render: r => `<strong>${esc(r.name)}</strong><br><small>${esc(r.description)}</small>` }, { label: 'Doctors', render: r => docsOf(r.id).length }, { label: 'Status', render: r => statusBadge(r.status) }],
+  filters: [{ label: 'All statuses', get: r => r.status, options: () => ['Active', 'Inactive'] }],
+  fields: [{ name: 'name', label: 'Name', required: true }, { name: 'status', label: 'Status', type: 'select', required: true, options: () => [['Active', 'Active'], ['Inactive', 'Inactive']] }, { name: 'description', label: 'Description', type: 'textarea', required: true }],
+  onView: (r) => { const w = dialog(`<h3>${esc(r.name)}</h3><p>${esc(r.description)}</p><h4>Doctors (${docsOf(r.id).length})</h4>${docsOf(r.id).map(d => `<p style="margin:0 0 6px">${esc(d.name)}, ${esc(d.qualifications)}</p>`).join('') || '<p>No doctors assigned.</p>'}<div class="modal-actions"><button class="btn btn-secondary" data-x>Close</button></div>`, r.name); w.querySelector('[data-x]').onclick = w.close; },
+  rowActions: [{ label: 'Assign doctors', run: (r) => new Promise(res => {
+    const w = dialog(`<h3>Assign doctors to ${esc(r.name)}</h3><p>Doctors already here are locked. To move one out, assign them to another department.</p><form id="af">${all('doctors').map(d => `<label style="display:flex;gap:10px;margin-bottom:8px"><input type="checkbox" name="d" value="${d.id}" ${d.departmentId === r.id ? 'checked disabled' : ''}> ${esc(d.name)} <small>(${esc(find('departments', d.departmentId)?.name)})</small></label>`).join('')}<div class="modal-actions"><button type="button" class="btn btn-secondary" data-x>Cancel</button><button class="btn btn-primary">Assign</button></div></form>`, 'Assign doctors');
+    w.querySelector('[data-x]').onclick = () => { w.close(); res(); };
+    w.querySelector('#af').onsubmit = (e) => { e.preventDefault(); const ids = new FormData(e.target).getAll('d'); ids.forEach(id => update('doctors', id, { departmentId: r.id })); w.close(); toast(ids.length ? `${ids.length} doctor(s) assigned.` : 'No changes made.'); res(); }; }) }],
+  hooks: { canDelete: r => docsOf(r.id).length ? 'Reassign this department\'s doctors before deleting it.' : '' } });

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo login | MediCore</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/components.css"><link rel="stylesheet" href="css/website.css"><link rel="stylesheet" href="css/responsive.css">
+</head><body data-page="login"><div id="site-header"></div>
+<section class="section"><div class="container" style="max-width:760px">
+<h1>Demo login</h1>
+<p class="badge badge-warning" style="margin-bottom:16px">Demonstration only: choosing a role is not real authentication or security.</p>
+<div class="card"><h3>Quick access by role</h3><p>Each role sees a different menu. Data is fictional and stored in this browser only.</p>
+<div class="grid g2" id="roles"></div>
+<div class="field" style="margin-top:20px"><label for="pat">Demo patient (used for the Patient role)</label><select class="select" id="pat"></select></div></div>
+<p style="margin-top:16px">New here? <a href="register.html">Register as a patient</a></p></div></section>
+<div id="site-footer"></div>
+<script type="module" src="js/site.js"></script>
+<script type="module">
+import {ROLES,login,homeFor,getSession} from "./js/demo-auth.js";import {all} from "./js/storage.js";import {esc} from "./js/main.js";
+document.getElementById("pat").innerHTML=all("patients").map(p=>`<option value="${p.id}">${esc(p.name)} (${p.id})</option>`).join("");
+const box=document.getElementById("roles");
+box.innerHTML=ROLES.map(r=>`<button class="choice" data-role="${r}"><strong>${r}</strong></button>`).join("");
+box.addEventListener("click",e=>{const b=e.target.closest("[data-role]");if(!b)return;login(b.dataset.role,document.getElementById("pat").value);location.href=homeFor(b.dataset.role)});
+</script></body></html>
